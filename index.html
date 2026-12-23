@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KNChat</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}#adminBtn{position:absolute;top:10px;right:10px;z-index:8;width:28px;height:28px;min-width:28px;padding:0;border-radius:50%;font-size:13px;color:#a4afc2;background:#1a2232;border:1px solid #344057;display:grid;place-items:center;opacity:.82}#adminBtn:hover{opacity:1;background:#26344b}body{margin:0;background:#07090e;color:#f0f3fa;font:15px system-ui,sans-serif;display:grid;place-items:center;height:100dvh}button,input{font:inherit}button{cursor:pointer;color:inherit;border:1px solid #30384b;background:#1a2232;border-radius:12px;padding:10px}button:disabled{opacity:.5;cursor:wait}input{background:#101724;color:white;border:1px solid #344057;border-radius:14px;padding:14px;min-width:0;outline-color:#639bff}main{width:min(100%,520px);height:min(94dvh,850px);background:#101521;border:1px solid #263047;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;position:relative} .hide{display:none!important}.home{flex:1;display:flex;flex-direction:column;justify-content:center;padding:28px;gap:14px}.logo{font-size:52px;font-weight:850;letter-spacing:-3px;color:#fff}.logo b{color:#49a2ff}.muted,small{color:#a4afc2}.primary{background:linear-gradient(120deg,#087fff,#913fd1);border:0;font-weight:700;padding:14px}.bar,.tools,footer{display:flex;align-items:center;gap:8px;padding:12px}.bar{border-bottom:1px solid #293247;padding-right:44px}.grow{flex:1;min-width:0}.bar strong{display:block}.bar button,.tools button,footer button{padding:10px}.messages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}.bubble{max-width:76%;align-self:flex-start;background:#202a3b;border-radius:12px;padding:7px 10px;overflow-wrap:anywhere;position:relative;font-size:14px;line-height:1.35}.bubble.mine{border-bottom-right-radius:4px}.bubble:not(.mine){border-bottom-left-radius:4px}.mine{align-self:flex-end;background:linear-gradient(130deg,#1269c3,#6536a7)}.bubble img{max-width:100%;max-height:300px;border-radius:10px;display:block}.bubble audio{max-width:100%}.meta{font-size:11px;opacity:.8;margin-top:5px}.quote{border-left:3px solid #75b8ff;padding:5px 8px;background:#0003;font-size:12px;margin-bottom:6px}.actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.actions button{font-size:12px;padding:4px 8px}.typing{padding:0 14px;color:#8fbaff;font-size:12px}.tools,footer{border-top:1px solid #293247}footer input{flex:1}.tools{padding-bottom:0}.overlay{position:absolute;inset:0;background:#000b;display:grid;place-items:center;z-index:5;padding:18px}.panel{background:#151c2a;border:1px solid #354158;border-radius:20px;padding:20px;width:100%;max-height:90%;overflow:auto}.panel img{max-width:100%;max-height:65vh}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.err{color:#ff9e9e;font-size:13px;min-height:1em}.pill{font-size:12px;color:#9fc9ff}.welcome{text-align:center;color:#9daac0;font-size:13px;padding:10px}.danger{color:#ffaaaa}#reply{padding:8px 14px;background:#1c293c} @media(max-width:540px){main{height:100dvh;border-radius:0;border:0}footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}}
+</style></head><body><main>
+<section id="home" class="home"><div class="logo"><b>KN</b>Chat</div><div class="muted">DEVELOPED BY KAZIM NAHIAN</div><p>Enter your secret room key to join or create a chat.</p>
+<form id="joinForm" style="display:grid;gap:12px"><input id="key" type="password" maxlength="100" required placeholder="Enter Secret Room Key" autocomplete="off"><button class="primary">Enter Chat Vault →</button></form>
+<small id="alias"></small><button id="idBtn">Show device ID (admin setup)</button><small id="uid" class="hide"></small><div class="err" id="homeErr"></div></section>
+<section id="chat" class="hide" style="height:100%;display:flex;flex-direction:column">
+<div class="bar"><button id="back">←</button><div class="grow"><strong id="roomName">Chat room</strong><small id="online">Connecting…</small></div><button id="alertBtn" title="Toggle room alert">🔔</button><button id="clear" class="hide">Clear</button></div>
+<div id="messages" class="messages"></div><div id="typing" class="typing"></div>
+<div id="reply" class="hide"></div>
+<div id="tools" class="tools"><button id="photo">🖼 Photo</button><button id="once" class="hide">◉ Once</button><button id="voice">🎙 Voice</button><button id="stop" class="hide">■ Send voice</button><button id="cancelRec" class="hide">Cancel</button><small id="recTime"></small></div>
+<footer><input id="msg" maxlength="5000" placeholder="Type message…"><button class="primary" id="send">➤</button></footer>
+<input id="file" type="file" accept="image/jpeg,image/png,image/webp" class="hide">
+</section>
+<button id="adminBtn" title="Admin login" aria-label="Admin login">⚙</button>
+<div id="overlay" class="overlay hide"><div class="panel" id="panel"></div></div>
+</main>
+<script>
+const SUPABASE_URL='https://gajtgmdrtrnqjimngefg.supabase.co';
+const KEY='sb_publishable_SqLDjYb58VJ6SiKthzm29A_0y1kufU9';
+const db=supabase.createClient(SUPABASE_URL,KEY);
+const $=id=>document.getElementById(id);
+const show=(id,v=true)=>$(id).classList.toggle('hide',!v);
+const el=(tag,t,cls)=>{let e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;return e};
+const btn=(t,fn)=>{let b=el('button',t);b.type='button';b.onclick=()=>run(fn);return b};
+let uid='',admin=false,room=null,channel=null,globalCh=null,alias='',reply=null,onceMode=false,viewed=new Set(),rows=new Map(),alertOn=false,typingTimer,typingLast=0,rec=null,recStream=null,recTimer=null,recStart=0,notify=false,roomEpoch=0;
+const prefixes=['Ghost','Cipher','Phantom','Shadow','Vortex','Agent','Nexus'];
+function makeAlias(){return prefixes[Math.floor(Math.random()*prefixes.length)]+'-'+Math.floor(1000+Math.random()*9000)}
+async function rpc(name,args={}){let {data,error}=await db.rpc(name,args);if(error)throw Error(error.message);return data}
+async function run(fn){try{await fn()}catch(e){alert(e.message||String(e))}}
+function modal(){ $('panel').replaceChildren();show('overlay');return $('panel') }
+function closeModal(){show('overlay',false);$('panel').replaceChildren()}
+function modalHead(p,t){let r=el('div',null,'row');r.append(el('strong',t,'grow'),btn('✕',closeModal));p.append(r)}
+function sound(){if(!alertOn)return;try{let c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=650;g.gain.value=.08;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.25);o.onended=()=>c.close()}catch{}}
+async function init(){
+ let {data:{session}}=await db.auth.getSession();
+ if(!session){let {data,error}=await db.auth.signInAnonymously();if(error)throw error;session=data.session}
+ uid=session.user.id;admin=await rpc('kn_is_admin');
+ alias=admin?'Admin':(sessionStorage.getItem('kn_alias')||makeAlias());sessionStorage.setItem('kn_alias',alias);
+ $('alias').textContent='Your alias: '+alias;$('uid').textContent=uid;
+}
+$('idBtn').onclick=()=>show('uid',$('uid').classList.contains('hide'));
+$('joinForm').onsubmit=async e=>{e.preventDefault();const b=$('joinForm').querySelector('button');if(b.disabled)return;const old=b.textContent;b.disabled=true;b.textContent='Joining…';$('homeErr').textContent='';try{if(!uid)await init();let r=await rpc('kn_join',{p_key:$('key').value.trim(),p_alias:alias});await enter(r)}catch(err){$('homeErr').textContent='Join failed: '+(err.message||String(err));if(room){room=null;show('chat',false);show('home')}}finally{b.disabled=false;b.textContent=old}};
+async function enter(r){
+ if(channel){await db.removeChannel(channel);channel=null}
+ room=r;let epoch=++roomEpoch;rows.clear();reply=null;show('reply',false);$('key').value='';
+ show('home',false);show('chat');show('clear',admin);show('once',admin);
+ $('roomName').textContent='Chat room · '+r.slice(0,6);$('online').textContent='Connecting…';$('typing').textContent='';
+ closeModal();$('messages').replaceChildren();
+ channel=db.channel('kn-room-'+r,{config:{presence:{key:uid}}});
+ channel.on('postgres_changes',{event:'*',schema:'public',table:'room_messages',filter:'room_id=eq.'+r},p=>{
+  if(room!==r)return;
+  if(p.eventType==='DELETE'){rows.delete(p.old.id);render();return}
+  if(p.new){rows.set(p.new.id,p.new);if(p.eventType==='INSERT'&&p.new.sender_id!==uid)sound();render()}
+ }).on('broadcast',{event:'typing'},p=>{
+  if(p.payload.uid===uid)return;$('typing').textContent=p.payload.alias+' is typing…';clearTimeout(typingTimer);typingTimer=setTimeout(()=>$('typing').textContent='',2200)
+ }).on('presence',{event:'sync'},()=>{if(channel)$('online').textContent=Object.keys(channel.presenceState()).length+' online'}).subscribe(async status=>{
+  if(status==='SUBSCRIBED'&&room===r){await channel.track({alias});await run(()=>load(r,epoch))}
+  if(status==='CHANNEL_ERROR')$('online').textContent='Connection error — retrying';
+ });
+ await load(r,epoch);
+}
+async function load(r,epoch){
+ let {data,error}=await db.from('room_messages').select('*').eq('room_id',r).gte('created_at',new Date(Date.now()-72*3600000).toISOString()).order('created_at');
+ if(error)throw error;
+ let v=await rpc('kn_viewed',{p_room:r});if(room!==r||epoch!==roomEpoch)return;
+ viewed=new Set(v||[]);rows=new Map((data||[]).map(m=>[m.id,m]));render(true);
+}
+function render(bottom=false){
+ let box=$('messages'),near=box.scrollHeight-box.scrollTop-box.clientHeight<90;
+ box.replaceChildren(el('div','KNChat • Anonymous room','welcome'));
+ for(let m of [...rows.values()].sort((a,b)=>a.created_at.localeCompare(b.created_at))){
+ if(m.deleted)continue;
+ let mine=m.sender_id===uid,b=el('div',null,'bubble'+(mine?' mine':''));
+ b.append(el('small',mine?'You':m.sender_alias));
+ if(m.reply_to)b.append(el('div',m.reply_alias+': '+(m.reply_preview||''),'quote'));
+ if(m.kind==='text')b.append(el('div',m.message_text));
+ if(m.kind==='image'){let im=el('img');im.src=m.message_text;im.alt='Photo';im.onclick=()=>{let p=modal();modalHead(p,'Photo');let full=el('img');full.src=m.message_text;p.append(full)};b.append(im)}
+ if(m.kind==='voice'){let a=el('audio');a.controls=true;a.src=m.message_text;b.append(a)}
+ if(m.kind==='once'){
+ let used=viewed.has(m.id);let b1=btn(used?'◉ Viewed':'◉ Open once',async()=>{
+ if(viewed.has(m.id))return;let data=await rpc('kn_view_once',{p_id:m.id});viewed.add(m.id);render();let p=modal();modalHead(p,'View once • Close to dismiss');let im=el('img');im.src=data;p.append(im);
+ });b1.disabled=used;b.append(b1)
+ }
+ let counts={};Object.values(m.reactions||{}).forEach(x=>counts[x]=(counts[x]||0)+1);
+ b.append(el('div',new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+(mine?' ✓':'')+'  '+Object.entries(counts).map(([k,v])=>k+' '+v).join(' '),'meta'));
+ let actions=el('div',null,'actions');actions.append(btn('Reply',()=>setReply(m)),btn('☺',()=>{let p=modal();modalHead(p,'React');let r=el('div',null,'row');for(let emoji of ['👍','❤️','😂','🔥','😮'])r.append(btn(emoji,async()=>{await rpc('kn_react',{p_id:m.id,p_emoji:emoji});closeModal()}));p.append(r)}));
+ if(mine||admin)actions.append(btn('Unsend',async()=>{if(confirm('Unsend this message?'))await rpc('kn_delete',{p_id:m.id})}));
+ b.append(actions);box.append(b)
+ }
+ if(bottom||near)box.scrollTop=box.scrollHeight;
+}
+function setReply(m){reply=m.id;let p=$('reply');p.replaceChildren(el('span','Reply to '+m.sender_alias+' · '+(m.kind==='text'?m.message_text.slice(0,80):m.kind)),btn('✕',()=>{reply=null;show('reply',false)}));show('reply');$('msg').focus()}
+async function send(kind,body){
+ if(!room)throw Error('Join a room first');let r=room;
+ await rpc('kn_send',{p_room:r,p_kind:kind,p_body:body,p_reply:reply});reply=null;show('reply',false);
+}
+$('send').onclick=()=>run(async()=>{let t=$('msg').value.trim();if(t){await send('text',t);$('msg').value=''}});
+$('msg').onkeydown=e=>{if(e.key==='Enter'){$('send').click();e.preventDefault()}};
+$('msg').oninput=()=>{if(channel&&Date.now()-typingLast>700){typingLast=Date.now();channel.send({type:'broadcast',event:'typing',payload:{uid,alias}})}};
+function readFile(f){return new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)})}
+$('photo').onclick=()=>{onceMode=false;$('file').click()};
+$('once').onclick=()=>{onceMode=true;$('file').click()};
+$('file').onchange=()=>run(async()=>{let f=$('file').files[0];$('file').value='';if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>2*1024*1024)throw Error('Use JPEG, PNG or WebP up to 2 MB');await send(onceMode?'once':'image',await readFile(f))});
+function stopRec(cancel=true){
+ if(!rec)return;let current=rec;rec=null;clearInterval(recTimer);show('stop',false);show('cancelRec',false);show('voice');$('recTime').textContent='';
+ current.onstop=async()=>{recStream?.getTracks().forEach(t=>t.stop());recStream=null;if(!cancel){let blob=new Blob(current._chunks,{type:current.mimeType});if(blob.size>2*1024*1024){alert('Voice message too large');return}await run(async()=>send('voice',await readFile(blob)))}};
+ current.stop();
+}
+$('voice').onclick=()=>run(async()=>{
+ if(!navigator.mediaDevices||!window.MediaRecorder)throw Error('Recording requires HTTPS and browser support');
+ recStream=await navigator.mediaDevices.getUserMedia({audio:true});
+ try{rec=new MediaRecorder(recStream);rec._chunks=[];rec.ondataavailable=e=>{if(e.data.size)rec._chunks.push(e.data)};rec.start();recStart=Date.now();show('voice',false);show('stop');show('cancelRec');recTimer=setInterval(()=>{let sec=Math.floor((Date.now()-recStart)/1000);$('recTime').textContent=sec+'s';if(sec>=60)stopRec(false)},1000)}catch(e){recStream.getTracks().forEach(t=>t.stop());throw e}
+});
+$('stop').onclick=()=>stopRec(false);$('cancelRec').onclick=()=>stopRec(true);
+$('alertBtn').onclick=()=>{alertOn=!alertOn;$('alertBtn').style.background=alertOn?'#8b4c14':'';$('alertBtn').title=alertOn?'Room alert on':'Room alert off'};
+$('clear').onclick=()=>run(async()=>{if(confirm('Clear all messages in this room?')){await rpc('kn_clear',{p_room:room});await load(room,roomEpoch)}});
+$('back').onclick=()=>run(async()=>{stopRec();room=null;++roomEpoch;if(channel)await db.removeChannel(channel);channel=null;show('chat',false);show('home');closeModal()});
+$('adminBtn').onclick=()=>run(async()=>{if(!admin){let pass=prompt('Enter Admin Password');if(pass===null)return;await rpc('kn_admin_login',{p_password:pass});admin=true;}await adminPanel()});
+async function adminPanel(){
+ let list=await rpc('kn_admin_rooms'),p=modal();modalHead(p,'Admin Control Panel');
+ p.append(el('p','All rooms · recent activity window: 5 minutes','muted'));
+ let stats=el('div',null,'row');stats.append(el('span',list.length+' total rooms','pill'),el('span',list.filter(x=>x.active).length+' active recently','pill'));p.append(stats);
+ let label=el('label',null,'row'),check=el('input');check.type='checkbox';check.checked=notify;label.append(check,el('span','Global live notifications'));p.append(label);
+ check.onchange=()=>run(async()=>{notify=check.checked;if(notify){if('Notification'in window)await Notification.requestPermission();globalCh=db.channel('kn-admin-global').on('postgres_changes',{event:'INSERT',schema:'public',table:'room_messages'},v=>{let m=v.new;if(m.sender_id===uid)return;if('Notification'in window&&Notification.permission==='granted')new Notification('KNChat · '+m.sender_alias,{body:m.kind==='text'?m.message_text:'New media message'});}).subscribe()}else if(globalCh){await db.removeChannel(globalCh);globalCh=null}});
+ if(!list.length)p.append(el('p','No rooms yet.','muted'));
+ for(let r of list){let line=el('div',null,'row');line.style.cssText='border-top:1px solid #30384b;padding:10px 0;align-items:center';let info=el('div',null,'grow');info.append(el('strong','Room '+r.id.slice(0,8)),el('div',`${r.active?'🟢 Active recently':'⚪ Quiet'} · ${r.member_count} members · ${r.message_count} messages`,'muted'),el('small',r.last_message_at?'Last chat: '+new Date(r.last_message_at).toLocaleString():'No messages yet','muted'));line.append(info,btn('Open',async()=>{await rpc('kn_admin_join',{p_room:r.id});await enter(r.id)}),btn('Delete',async()=>{if(confirm('Delete this room and all messages?')){await rpc('kn_remove_room',{p_room:r.id});await adminPanel()}}));p.append(line)}
+}
+setInterval(()=>{if(room&&!document.hidden)run(()=>load(room,roomEpoch))},15000);
+init().catch(e=>{$('homeErr').textContent='Connection failed: '+(e.message||String(e))});
+</script></body></html>
